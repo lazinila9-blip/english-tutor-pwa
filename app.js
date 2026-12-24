@@ -7,9 +7,19 @@ import {
   getStreak,
   getCompletedCount,
   getAverageScore,
-  setDailyGoal
+  setDailyGoal,
+  dayKey
 } from './progress.js';
 import { findDictionaryTerms, annotateKnownTerms } from './dictionary.js';
+import {
+  diagnosticLabels,
+  learningStages,
+  weekDays,
+  getDiagnosticLevel,
+  setDiagnostic,
+  setSchedule,
+  getStageProgress
+} from './plan.js';
 
 const app = document.querySelector('#app');
 const STORAGE_KEY = 'econlingua-progress-v1';
@@ -70,6 +80,9 @@ function getRoute() {
   if (parts[0] === 'module' && parts[1]) {
     return { name: 'module', id: parts[1] };
   }
+  if (parts[0] === 'plan') {
+    return { name: 'plan' };
+  }
   if (parts[0] === 'reader') {
     return { name: 'reader' };
   }
@@ -89,6 +102,7 @@ function page(content, active = 'home') {
         </a>
         <nav class="topnav" aria-label="Разделы">
           <a class="${active === 'home' ? 'active' : ''}" href="#/home">Сегодня</a>
+          <a class="${active === 'plan' ? 'active' : ''}" href="#/plan">План</a>
           <a class="${active === 'reader' ? 'active' : ''}" href="#/reader">Чтение</a>
           <a class="${active === 'progress' ? 'active' : ''}" href="#/progress">Прогресс</a>
         </nav>
@@ -100,6 +114,7 @@ function page(content, active = 'home') {
       <main class="content">${content}</main>
       <nav class="bottom-nav" aria-label="Основная навигация">
         <a class="${active === 'home' ? 'active' : ''}" href="#/home"><span>🏠</span><small>Сегодня</small></a>
+        <a class="${active === 'plan' ? 'active' : ''}" href="#/plan"><span>🗺️</span><small>План</small></a>
         <a class="${active === 'reader' ? 'active' : ''}" href="#/reader"><span>📄</span><small>Чтение</small></a>
         <a class="${active === 'progress' ? 'active' : ''}" href="#/progress"><span>📊</span><small>Прогресс</small></a>
       </nav>
@@ -402,6 +417,45 @@ function renderProgress() {
   app.innerHTML = page(content, 'progress');
 }
 
+function renderPlan() {
+  const diagnostic = progress.diagnostic;
+  const levelLabel = diagnostic ? diagnosticLabels[diagnostic.level] || diagnostic.level : 'не определён';
+  const content = `
+    <section class="page-heading">
+      <p class="eyebrow">ЛИЧНЫЙ ПЛАН</p>
+      <h1>План обучения</h1>
+      <p>Диагностика уровня, дни практики и маршрут до TOEFL 100+.</p>
+    </section>
+    <section class="plan-card">
+      <h2>Ваш уровень</h2>
+      <p>${diagnostic ? `Уровень: <strong>${levelLabel}</strong> · результат ${diagnostic.score} из ${diagnostic.total}` : 'Пройдите короткую диагностику, чтобы определить уровень.'}</p>
+      <a class="button button-primary" href="#/lesson/diagnostic-level">${diagnostic ? 'Пройти заново' : 'Пройти диагностику'}</a>
+    </section>
+    <section class="plan-card">
+      <h2>Дни недели</h2>
+      <p>Выберите дни, когда вы хотите заниматься.</p>
+      <div class="day-grid">
+        ${weekDays.map((day) => `<label class="day-option"><input type="checkbox" data-schedule-day="${day.id}" ${progress.schedule.includes(day.id) ? 'checked' : ''}><span>${day.label}</span></label>`).join('')}
+      </div>
+    </section>
+    <section class="section-heading"><div><p class="eyebrow">МАРШРУТ</p><h2>План по модулям</h2></div></section>
+    <div class="stage-list">
+      ${learningStages.map((stage) => {
+        const stageProgress = getStageProgress(progress, stage);
+        return `
+          <article class="stage-card">
+            <div class="stage-header"><h3>${stage.title}</h3><span>${stage.weeks}</span></div>
+            <p>${stage.description}</p>
+            <p class="stage-goal">Цель: ${stage.toeflGoal}</p>
+            ${stageProgress.total ? `<div class="progress-track"><span style="width:${stageProgress.percent}%"></span></div><small>${stageProgress.completed} / ${stageProgress.total} уроков</small>` : ''}
+          </article>
+        `;
+      }).join('')}
+    </div>
+  `;
+  app.innerHTML = page(content, 'plan');
+}
+
 function renderReader() {
   const hasText = Boolean(readerState.text.trim());
   const content = `
@@ -517,11 +571,20 @@ function nextStep() {
     render();
     return;
   }
-  progress = completeLesson(progress, {
+  let nextProgress = completeLesson(progress, {
     id: lesson.id,
     score: session.score,
     total: session.gradedTotal
   });
+  if (lesson.id === 'diagnostic-level') {
+    nextProgress = setDiagnostic(nextProgress, {
+      level: getDiagnosticLevel(session.score, session.gradedTotal),
+      score: session.score,
+      total: session.gradedTotal,
+      completedAt: dayKey()
+    });
+  }
+  progress = nextProgress;
   saveProgress();
   session.finished = true;
   render();
@@ -533,6 +596,8 @@ function render() {
     renderLessonRoute(route.id);
   } else if (route.name === 'module') {
     renderModule(route.id);
+  } else if (route.name === 'plan') {
+    renderPlan();
   } else if (route.name === 'reader') {
     renderReader();
   } else if (route.name === 'progress') {
@@ -586,6 +651,16 @@ app.addEventListener('input', (event) => {
 });
 
 app.addEventListener('change', async (event) => {
+  if (event.target.matches('[data-schedule-day]')) {
+    const day = Number(event.target.dataset.scheduleDay);
+    const days = event.target.checked
+      ? [...progress.schedule, day]
+      : progress.schedule.filter((item) => item !== day);
+    progress = setSchedule(progress, days);
+    saveProgress();
+    render();
+    return;
+  }
   if (event.target.id === 'daily-goal') {
     progress = setDailyGoal(progress, Number(event.target.value));
     saveProgress();

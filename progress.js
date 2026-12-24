@@ -15,7 +15,9 @@ export function createProgress() {
   return {
     completed: {},
     activity: {},
-    dailyGoal: 3
+    dailyGoal: 3,
+    diagnostic: null,
+    schedule: [1, 2, 3, 4, 5]
   };
 }
 
@@ -29,7 +31,9 @@ export function normalizeProgress(value) {
     activity: value.activity && typeof value.activity === 'object' ? value.activity : {},
     dailyGoal: Number.isFinite(value.dailyGoal)
       ? Math.min(10, Math.max(1, value.dailyGoal))
-      : base.dailyGoal
+      : base.dailyGoal,
+    diagnostic: value.diagnostic ?? null,
+    schedule: Array.isArray(value.schedule) ? value.schedule : base.schedule
   };
 }
 

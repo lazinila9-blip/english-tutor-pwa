@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { completeLesson } from '../../progress.js';
+import { completeLesson, dayKey } from '../../progress.js';
+import { getDiagnosticLevel, setDiagnostic } from '../../plan.js';
 
 function createSession(lesson) {
   return {
@@ -55,11 +56,20 @@ export default function LessonPlayer({ lesson, progress, onProgress, onExit }) {
       }));
       return;
     }
-    onProgress(completeLesson(progress, {
+    let nextProgress = completeLesson(progress, {
       id: lesson.id,
       score: session.score,
       total: session.gradedTotal
-    }));
+    });
+    if (lesson.id === 'diagnostic-level') {
+      nextProgress = setDiagnostic(nextProgress, {
+        level: getDiagnosticLevel(session.score, session.gradedTotal),
+        score: session.score,
+        total: session.gradedTotal,
+        completedAt: dayKey()
+      });
+    }
+    onProgress(nextProgress);
     setSession((previous) => ({ ...previous, finished: true }));
   };
 

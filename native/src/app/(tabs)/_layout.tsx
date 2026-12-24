@@ -23,6 +23,13 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="plan"
+        options={{
+          title: 'План',
+          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>🗺️</Text>
+        }}
+      />
+      <Tabs.Screen
         name="reader"
         options={{
           title: 'Чтение',

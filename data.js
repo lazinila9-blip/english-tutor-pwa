@@ -333,13 +333,72 @@ export const modules = [
   }
 ];
 
-export const lessons = modules.flatMap((module) =>
-  module.lessons.map((lesson) => ({
-    ...lesson,
-    moduleId: module.id,
-    moduleTitle: module.title
-  }))
-);
+const diagnosticLesson = {
+  id: 'diagnostic-level',
+  title: 'Диагностика уровня',
+  description: 'Пять вопросов для личного плана обучения.',
+  duration: 5,
+  moduleId: 'plan',
+  moduleTitle: 'План обучения',
+  steps: [
+    {
+      type: 'choice',
+      question: 'She ___ economics at university.',
+      options: ['study', 'studies', 'is study', 'studied'],
+      answer: 1,
+      explanation: 'С she используется studies.'
+    },
+    {
+      type: 'choice',
+      question: 'They ___ the data now.',
+      options: ['analyze', 'are analyzing', 'is analyzing', 'are analyze'],
+      answer: 1,
+      explanation: 'С they используется are analyzing.'
+    },
+    {
+      type: 'choice',
+      question: 'Inflation — это…',
+      options: ['устойчивый рост цен', 'снижение ВВП', 'налог на импорт', 'безработица'],
+      answer: 0,
+      explanation: 'Inflation — устойчивый рост общего уровня цен.'
+    },
+    {
+      type: 'choice',
+      question: 'Зачем нужен abstract?',
+      options: [
+        'Кратко резюмирует исследование',
+        'Доказывает гипотезу без данных',
+        'Переводит все термины',
+        'Создаёт графики'
+      ],
+      answer: 0,
+      explanation: 'Abstract — краткое резюме исследования.'
+    },
+    {
+      type: 'choice',
+      question: 'Какое тезисное предложение самое точное?',
+      options: [
+        'Economic growth is important.',
+        'Economic growth can improve living standards, but it may also increase inequality.',
+        'Many people like money.',
+        'Growth is growth.'
+      ],
+      answer: 1,
+      explanation: 'В нём есть ясный тезис и важное ограничение.'
+    }
+  ]
+};
+
+export const lessons = [
+  ...modules.flatMap((module) =>
+    module.lessons.map((lesson) => ({
+      ...lesson,
+      moduleId: module.id,
+      moduleTitle: module.title
+    }))
+  ),
+  diagnosticLesson
+];
 
 export function getModule(moduleId) {
   return modules.find((module) => module.id === moduleId);

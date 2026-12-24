@@ -12,6 +12,13 @@ export type ProgressState = {
   completed: Record<string, LessonResult>;
   activity: Record<string, string[]>;
   dailyGoal: number;
+  diagnostic: {
+    level: string;
+    score: number;
+    total: number;
+    completedAt: string;
+  } | null;
+  schedule: number[];
 };
 
 type ProgressContextValue = {

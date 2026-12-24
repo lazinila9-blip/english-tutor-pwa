@@ -19,6 +19,7 @@ jobs:
       - run: node --check app.js
       - run: node --check data.js
       - run: node --check progress.js
+      - run: node --check plan.js
       - run: node --check dictionary.js
       - run: node --check server.js
       - run: node --check sw.js

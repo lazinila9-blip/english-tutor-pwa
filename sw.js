@@ -1,13 +1,15 @@
-const CACHE_NAME = 'econlingua-v2';
+const CACHE_NAME = 'econlingua-v3';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './reader.css',
+  './plan.css',
   './app.js',
   './data.js',
   './progress.js',
   './dictionary.js',
+  './plan.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
