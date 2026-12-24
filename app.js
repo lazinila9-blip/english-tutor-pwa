@@ -9,12 +9,20 @@ import {
   getAverageScore,
   setDailyGoal
 } from './progress.js';
+import { findDictionaryTerms, annotateKnownTerms } from './dictionary.js';
 
 const app = document.querySelector('#app');
 const STORAGE_KEY = 'econlingua-progress-v1';
 let progress = loadProgress();
 let session = null;
 let installPrompt = null;
+let readerState = {
+  fileName: '',
+  text: '',
+  resultHtml: '',
+  error: '',
+  loading: false
+};
 
 function loadProgress() {
   try {
@@ -62,6 +70,9 @@ function getRoute() {
   if (parts[0] === 'module' && parts[1]) {
     return { name: 'module', id: parts[1] };
   }
+  if (parts[0] === 'reader') {
+    return { name: 'reader' };
+  }
   if (parts[0] === 'progress') {
     return { name: 'progress' };
   }
@@ -76,6 +87,11 @@ function page(content, active = 'home') {
           <span class="brand-mark">E</span>
           <span>EconLingua</span>
         </a>
+        <nav class="topnav" aria-label="Разделы">
+          <a class="${active === 'home' ? 'active' : ''}" href="#/home">Сегодня</a>
+          <a class="${active === 'reader' ? 'active' : ''}" href="#/reader">Чтение</a>
+          <a class="${active === 'progress' ? 'active' : ''}" href="#/progress">Прогресс</a>
+        </nav>
         <div class="topbar-actions">
           ${installPrompt ? '<button class="button button-ghost" data-action="install">Установить</button>' : ''}
           <a class="streak-pill" href="#/progress" aria-label="Ваш прогресс">🔥 ${getStreak(progress)}</a>
@@ -84,6 +100,7 @@ function page(content, active = 'home') {
       <main class="content">${content}</main>
       <nav class="bottom-nav" aria-label="Основная навигация">
         <a class="${active === 'home' ? 'active' : ''}" href="#/home"><span>🏠</span><small>Сегодня</small></a>
+        <a class="${active === 'reader' ? 'active' : ''}" href="#/reader"><span>📄</span><small>Чтение</small></a>
         <a class="${active === 'progress' ? 'active' : ''}" href="#/progress"><span>📊</span><small>Прогресс</small></a>
       </nav>
     </div>
@@ -385,6 +402,81 @@ function renderProgress() {
   app.innerHTML = page(content, 'progress');
 }
 
+function renderReader() {
+  const hasText = Boolean(readerState.text.trim());
+  const content = `
+    <section class="page-heading">
+      <p class="eyebrow">ЧТЕНИЕ И ПЕРЕВОД</p>
+      <h1>Загрузите статью</h1>
+      <p>Поддерживаются TXT и MD. Офлайн-словарь не отправляет файл на сервер.</p>
+    </section>
+    <section class="reader-card">
+      <label class="file-picker" for="article-file">
+        <span class="file-picker-icon">📄</span>
+        <strong>${readerState.fileName ? escapeHtml(readerState.fileName) : 'Выберите файл'}</strong>
+        <small>TXT или MD</small>
+      </label>
+      <input id="article-file" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
+      ${readerState.error ? `<div class="feedback error"><strong>Ошибка</strong><p>${escapeHtml(readerState.error)}</p></div>` : ''}
+      ${hasText ? `
+        <div class="reader-preview">
+          <span>ТЕКСТ СТАТЬИ</span>
+          <p>${escapeHtml(readerState.text.slice(0, 1200))}${readerState.text.length > 1200 ? '…' : ''}</p>
+        </div>
+        <div class="reader-actions">
+          <button class="button button-secondary" data-action="find-terms" ${readerState.loading ? 'disabled' : ''}>Найти термины</button>
+          <button class="button button-primary" data-action="ai-translate" ${readerState.loading ? 'disabled' : ''}>${readerState.loading ? 'Переводим…' : 'Перевести через AI'}</button>
+        </div>
+      ` : ''}
+      ${readerState.resultHtml ? `<div class="reader-result">${readerState.resultHtml}</div>` : ''}
+    </section>
+  `;
+  app.innerHTML = page(content, 'reader');
+}
+
+function showDictionaryTranslation() {
+  const terms = findDictionaryTerms(readerState.text);
+  const annotated = annotateKnownTerms(readerState.text);
+  const list = terms.length
+    ? `<dl class="translation-list">${terms.map((item) => `<div><dt>${escapeHtml(item.term)}</dt><dd>${escapeHtml(item.translation)}</dd></div>`).join('')}</dl>`
+    : '<p>Известные термины не найдены. Попробуйте AI-перевод.</p>';
+  readerState.error = '';
+  readerState.resultHtml = `
+    <h3>Офлайн-словарь</h3>
+    <p>Найдено терминов: ${terms.length}</p>
+    <div class="translated-text">${escapeHtml(annotated).replace(/\n/g, '<br>')}</div>
+    ${list}
+  `;
+  renderReader();
+}
+
+async function translateArticleWithAI() {
+  readerState.loading = true;
+  readerState.error = '';
+  readerState.resultHtml = '';
+  renderReader();
+  try {
+    const response = await fetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: readerState.text })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || 'AI-перевод недоступен. Запустите сервер с настроенным API.');
+    }
+    readerState.resultHtml = `
+      <h3>AI-перевод</h3>
+      <div class="translated-text">${escapeHtml(data.translation).replace(/\n/g, '<br>')}</div>
+    `;
+  } catch (error) {
+    readerState.error = error.message || 'Не удалось выполнить перевод.';
+  } finally {
+    readerState.loading = false;
+    renderReader();
+  }
+}
+
 function renderNotFound() {
   app.innerHTML = page(`
     <div class="empty-state">
@@ -441,6 +533,8 @@ function render() {
     renderLessonRoute(route.id);
   } else if (route.name === 'module') {
     renderModule(route.id);
+  } else if (route.name === 'reader') {
+    renderReader();
   } else if (route.name === 'progress') {
     renderProgress();
   } else {
@@ -464,6 +558,10 @@ app.addEventListener('click', async (event) => {
   } else if (action === 'reveal-answer') {
     session.openRevealed = true;
     render();
+  } else if (action === 'find-terms') {
+    showDictionaryTranslation();
+  } else if (action === 'ai-translate') {
+    await translateArticleWithAI();
   } else if (action === 'reset-progress') {
     if (window.confirm('Сбросить весь прогресс на этом устройстве?')) {
       progress = createProgress();
@@ -487,11 +585,31 @@ app.addEventListener('input', (event) => {
   }
 });
 
-app.addEventListener('change', (event) => {
+app.addEventListener('change', async (event) => {
   if (event.target.id === 'daily-goal') {
     progress = setDailyGoal(progress, Number(event.target.value));
     saveProgress();
     render();
+    return;
+  }
+  if (event.target.id === 'article-file') {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    try {
+      const text = await file.text();
+      readerState = {
+        fileName: file.name,
+        text,
+        resultHtml: '',
+        error: '',
+        loading: false
+      };
+    } catch {
+      readerState.error = 'Не удалось прочитать файл.';
+    }
+    renderReader();
   }
 });
 

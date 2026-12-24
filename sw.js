@@ -1,11 +1,13 @@
-const CACHE_NAME = 'econlingua-v1';
+const CACHE_NAME = 'econlingua-v2';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './reader.css',
   './app.js',
   './data.js',
   './progress.js',
+  './dictionary.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -27,6 +29,10 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') {
+    return;
+  }
+  const url = new URL(event.request.url);
+  if (url.pathname.startsWith('/api/')) {
     return;
   }
   event.respondWith(

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pwa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: node --check app.js
+      - run: node --check data.js
+      - run: node --check progress.js
+      - run: node --check dictionary.js
+      - run: node --check server.js
+      - run: node --check sw.js
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - run: npm ci --prefix native
+      - run: npx @expo/agent-cli typecheck
+        working-directory: native
+      - run: npx @expo/agent-cli lint
+        working-directory: native
+      - run: npx expo export --platform android --output-dir dist
+        working-directory: native
